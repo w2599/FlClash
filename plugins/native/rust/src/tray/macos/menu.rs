@@ -22,6 +22,7 @@ use objc2_foundation::{
 use std::cell::RefCell;
 
 const DETAIL_GAP: f64 = 20.0;
+const COLUMN_GAP: f64 = 12.0;
 const ARROW_GAP: f64 = 6.0;
 const CHECK_GAP: f64 = 3.0;
 
@@ -43,10 +44,13 @@ define_class!(
         // A delay test rebuilds the menu per result; measuring every row then costs ~20x.
         #[unsafe(method(menuNeedsUpdate:))]
         fn menu_needs_update(&self, _menu: &NSMenu) {
-            let pending = match self.ivars().pending.try_borrow_mut() {
+            let mut pending = match self.ivars().pending.try_borrow_mut() {
                 Ok(mut pending) => std::mem::take(&mut *pending),
                 Err(_) => return,
             };
+            STYLE.with(|style| {
+                layout_details(&mut pending, |text| text_width(text, &style.detail_font));
+            });
             for (item, content) in self.itemArray().iter().zip(pending) {
                 if let Some(content) = content {
                     item.setView(Some(&ItemView::new(self.mtm(), content)));
@@ -130,7 +134,10 @@ impl TrayMenu {
 
 pub(super) struct ItemContent {
     label: String,
+    selection: Option<String>,
     detail: Option<String>,
+    detail_width: f64,
+    columns_width: f64,
     checked: bool,
     enabled: bool,
     has_submenu: bool,
@@ -141,13 +148,53 @@ impl ItemContent {
         if entry.kind == TrayItemKind::Separator {
             return None;
         }
+        let has_submenu = entry.kind == TrayItemKind::Submenu;
+        let text = entry.detail.as_deref().unwrap_or_default();
+        let (selection, detail) = match text.rsplit_once('\t') {
+            Some((name, value)) if has_submenu => (Some(name.to_owned()), value),
+            _ => (None, text),
+        };
         Some(Self {
             label: entry.label.clone(),
-            detail: entry.detail.clone().filter(|detail| !detail.is_empty()),
+            selection,
+            detail: (!detail.is_empty()).then(|| detail.to_owned()),
+            detail_width: 0.0,
+            columns_width: 0.0,
             checked: entry.kind == TrayItemKind::Checkbox && entry.checked,
             enabled: entry.enabled,
-            has_submenu: entry.kind == TrayItemKind::Submenu,
+            has_submenu,
         })
+    }
+
+    fn accessibility_label(&self) -> String {
+        let mut label = self.label.clone();
+        for part in self.selection.iter().chain(&self.detail) {
+            label.push_str(", ");
+            label.push_str(part);
+        }
+        label
+    }
+}
+
+fn layout_details(rows: &mut [Option<ItemContent>], measure: impl Fn(&str) -> f64) {
+    let mut name_width: f64 = 0.0;
+    let mut value_width: f64 = 0.0;
+    for row in rows.iter_mut().flatten() {
+        row.detail_width = row.detail.as_deref().map_or(0.0, &measure);
+        if let Some(name) = &row.selection {
+            name_width = name_width.max(measure(name));
+            value_width = value_width.max(row.detail_width);
+        }
+    }
+    if name_width > 0.0 {
+        value_width = value_width.max(measure("000"));
+    }
+    for row in rows.iter_mut().flatten() {
+        row.columns_width = if row.selection.is_some() {
+            name_width + COLUMN_GAP + value_width
+        } else {
+            row.detail_width
+        };
     }
 }
 
@@ -265,18 +312,15 @@ impl ItemView {
         let (width, height) = STYLE.with(|style| {
             let mut width =
                 style.title_x + text_width(&content.label, &style.font) + style.trailing;
-            if let Some(detail) = &content.detail {
-                width += DETAIL_GAP + text_width(detail, &style.detail_font);
+            if content.columns_width > 0.0 {
+                width += DETAIL_GAP + content.columns_width;
             }
             if content.has_submenu {
                 width += ARROW_GAP + style.arrow.size().width;
             }
             (width.ceil(), style.height)
         });
-        let label = match &content.detail {
-            Some(detail) => format!("{}, {detail}", content.label),
-            None => content.label.clone(),
-        };
+        let label = content.accessibility_label();
         let enabled = content.enabled;
         let this = Self::alloc(mtm).set_ivars(content);
         let frame = NSRect::new(NSPoint::ZERO, NSSize::new(width, height));
@@ -345,7 +389,7 @@ impl ItemView {
             trailing_x -= arrow_width + ARROW_GAP;
         }
 
-        if let Some(detail) = &content.detail {
+        if content.columns_width > 0.0 {
             let color = if highlighted {
                 NSColor::selectedMenuItemTextColor()
             } else if content.enabled {
@@ -353,16 +397,28 @@ impl ItemView {
             } else {
                 NSColor::tertiaryLabelColor()
             };
-            let detail_width = text_width(detail, &style.detail_font);
-            draw_text(
-                detail,
-                trailing_x - detail_width,
-                detail_width,
-                &color,
-                &style.detail_font,
-                bounds,
-            );
-            trailing_x -= detail_width + DETAIL_GAP;
+            let start = trailing_x - content.columns_width;
+            if let Some(name) = &content.selection {
+                draw_text(
+                    name,
+                    start,
+                    content.columns_width - content.detail_width,
+                    &color,
+                    &style.detail_font,
+                    bounds,
+                );
+            }
+            if let Some(detail) = &content.detail {
+                draw_text(
+                    detail,
+                    trailing_x - content.detail_width,
+                    content.detail_width,
+                    &color,
+                    &style.detail_font,
+                    bounds,
+                );
+            }
+            trailing_x = start - DETAIL_GAP;
         }
 
         draw_text(
@@ -445,5 +501,62 @@ fn draw_symbol(image: &NSImage, x: f64, color: &NSColor, max_width: f64, bounds:
             true,
             None,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(kind: TrayItemKind, detail: &str) -> TrayItem {
+        TrayItem {
+            id: 1,
+            kind,
+            label: "Group".into(),
+            detail: Some(detail.into()),
+            enabled: true,
+            checked: false,
+            items: vec![],
+        }
+    }
+
+    fn row(kind: TrayItemKind, detail: &str) -> Option<ItemContent> {
+        ItemContent::of(&entry(kind, detail))
+    }
+
+    #[test]
+    fn submenu_columns_share_widths_even_when_the_widest_values_are_on_different_rows() {
+        let mut rows = [
+            row(TrayItemKind::Submenu, "Echo\t147"),
+            row(TrayItemKind::Submenu, "DIRECT\t74"),
+            row(TrayItemKind::Submenu, "Tokyo\t"),
+            None,
+            row(TrayItemKind::Action, "Ctrl+Shift+D"),
+        ];
+        layout_details(&mut rows, |text| text.len() as f64);
+        let [Some(echo), Some(direct), Some(tokyo), None, Some(shortcut)] = rows else {
+            panic!("expected three groups, a separator and an action");
+        };
+        assert_eq!(echo.columns_width, 6.0 + COLUMN_GAP + 3.0);
+        assert_eq!(direct.columns_width, echo.columns_width);
+        assert_eq!(tokyo.columns_width, echo.columns_width);
+        assert_eq!(echo.detail_width, 3.0);
+        assert_eq!(direct.detail_width, 2.0);
+        assert_eq!(tokyo.detail_width, 0.0);
+        assert_eq!(shortcut.columns_width, 12.0);
+        assert_eq!(echo.accessibility_label(), "Group, Echo, 147");
+        assert_eq!(tokyo.accessibility_label(), "Group, Tokyo");
+    }
+
+    #[test]
+    fn unmeasured_groups_reserve_space_for_the_first_results() {
+        let mut rows = [
+            row(TrayItemKind::Submenu, "AI\t"),
+            row(TrayItemKind::Submenu, "hy2_oc\t"),
+        ];
+        layout_details(&mut rows, |text| text.len() as f64);
+        for row in rows.into_iter().flatten() {
+            assert_eq!(row.columns_width, 6.0 + COLUMN_GAP + 3.0);
+        }
     }
 }

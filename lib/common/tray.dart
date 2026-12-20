@@ -251,6 +251,17 @@ class AppTray implements TrayPort {
         : delayFailureText(delay, currentAppLocalizations);
   }
 
+  String? _groupDetail(String? selectedName, int? delay) {
+    final name = selectedName?.trimRight() ?? '';
+    final delayText = _delayText(delay);
+    if (name.isEmpty) {
+      return delayText;
+    }
+    final shortName = name.substring(name.lastIndexOf(' ') + 1);
+    // The macOS menu uses the tab to align names even before a delay arrives.
+    return '$shortName\t${delayText ?? ''}';
+  }
+
   List<TrayMenuItem> _buildGroupMenu({
     required TrayState trayState,
     required ProviderReader read,
@@ -315,7 +326,7 @@ class AppTray implements TrayPort {
     );
     return TrayMenuSubmenu(
       label: group.name,
-      detail: _delayText(delays[selectedName]),
+      detail: _groupDetail(selectedName, delays[selectedName]),
       items: [
         if (pinned != null) proxyItem(pinned),
         for (final proxy in shown) proxyItem(proxy.name),
