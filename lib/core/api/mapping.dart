@@ -390,10 +390,12 @@ Group? groupOf(GroupInfo info, Proxy? Function(String name) memberOf) {
   } on UnimplementedError {
     return null;
   }
+  final seen = <String>{};
   return Group(
     type: type,
     all: EqualUnmodifiableListView<Proxy>([
-      for (final name in info.all ?? const <String>[]) ?memberOf(name),
+      for (final name in info.all ?? const <String>[])
+        if (seen.add(name)) ?memberOf(name),
     ]),
     now: info.now,
     hidden: info.hidden,
