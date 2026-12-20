@@ -156,13 +156,30 @@ Map<HotAction, HotKeyAction> _trayHotKeys(Ref ref) {
 TrayDelays trayDelays(Ref ref) {
   // Batches running delay results so the native menu does not rebuild per node.
   Timer? refresh;
-  ref.listen(delayDataSourceProvider, (_, _) {
+  void scheduleRefresh() {
     refresh ??= Timer(renderThrottleDuration, ref.invalidateSelf);
+  }
+
+  ref.listen(delayDataSourceProvider, (_, _) => scheduleRefresh());
+  final pending = ref.watch(pendingDelayTestsProvider.notifier);
+  ref.listen(pendingDelayTestsProvider.select((_) => pending.groupProgress), (
+    previous,
+    next,
+  ) {
+    if (next == null || next == 0 || next == 100) {
+      ref.invalidateSelf();
+    } else if (previous == 0) {
+      // A fast batch can finish before the first regular tray refresh.
+      refresh?.cancel();
+      refresh = Timer(const Duration(milliseconds: 80), ref.invalidateSelf);
+    } else {
+      scheduleRefresh();
+    }
   });
   ref.onDispose(() => refresh?.cancel());
   final delayMap = ref.read(delayDataSourceProvider);
   if (delayMap.isEmpty) {
-    return const TrayDelays();
+    return TrayDelays(groupProgress: pending.groupProgress);
   }
   final groups = ref.watch(currentGroupsStateProvider).value;
   final allGroups = ref.watch(groupsProvider);
@@ -229,7 +246,11 @@ TrayDelays trayDelays(Ref ref) {
       }
     }
   }
-  return TrayDelays(urlOf: urlOf, byUrl: byUrl);
+  return TrayDelays(
+    groupProgress: pending.groupProgress,
+    urlOf: urlOf,
+    byUrl: byUrl,
+  );
 }
 
 @riverpod

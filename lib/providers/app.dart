@@ -15,6 +15,7 @@ import 'package:fl_clash/providers/core.dart';
 import 'package:flutter/services.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+part 'app/pending_delay_tests.dart';
 part 'generated/app.g.dart';
 
 @Riverpod(keepAlive: true)
@@ -503,52 +504,6 @@ class DelayDataSource extends _$DelayDataSource with AutoDisposeNotifierMixin {
     return _owned = {
       for (final entry in state.entries) entry.key: {...entry.value},
     };
-  }
-}
-
-@Riverpod(keepAlive: true)
-class PendingDelayTests extends _$PendingDelayTests
-    with AutoDisposeNotifierMixin {
-  final Map<String, DelayTestPhase> _phases = {};
-
-  @override
-  Map<String, DelayTestPhase> build() {
-    return const <String, DelayTestPhase>{};
-  }
-
-  void queue(Iterable<String> keys) {
-    if (keys.isEmpty) {
-      return;
-    }
-    for (final key in keys) {
-      _phases[key] = DelayTestPhase.queued;
-    }
-    _publish();
-  }
-
-  void start(String key) {
-    _phases[key] = DelayTestPhase.running;
-    _publish();
-  }
-
-  void finish(String key) {
-    if (_phases.remove(key) != null) {
-      _publish();
-    }
-  }
-
-  void clear() {
-    if (_phases.isEmpty) {
-      return;
-    }
-    _phases.clear();
-    _publish();
-  }
-
-  // A copy per publish would make a run over n nodes O(n²). The view is live,
-  // so a dependent selects what it needs instead of keeping the map.
-  void _publish() {
-    value = UnmodifiableMapView(_phases);
   }
 }
 

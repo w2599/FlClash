@@ -19,6 +19,7 @@ import 'package:riverpod/riverpod.dart';
 
 import '../helpers/core_mocks.dart';
 import '../helpers/database.dart';
+import '../helpers/delay_probes.dart';
 import '../helpers/test_profiles.dart';
 
 const _testUrl = 'http://delay.test';
@@ -42,63 +43,6 @@ Profile _selectedProfile(String proxyName) => Profile(
 );
 
 final _delayKey = delayTestKey(_testUrl, 'HK-01');
-
-Future<DelayResult> _delayCall(MockCoreApi api, [String? proxy, String? url]) =>
-    api.testDelay(
-      proxy ?? any(),
-      url: url ?? any(named: 'url'),
-      timeout: any(named: 'timeout'),
-      abort: any(named: 'abort'),
-    );
-
-class _Probe {
-  _Probe(this.name, this.url, this.timeout, Future<void>? abort) {
-    unawaited(
-      abort?.then((_) {
-        if (!_answer.isCompleted) {
-          aborted = true;
-          fail(const CoreMethodException(code: 'cancelled', message: ''));
-        }
-      }),
-    );
-  }
-
-  final String name;
-  final String url;
-  final int? timeout;
-  final Completer<DelayResult> _answer = Completer();
-  bool aborted = false;
-
-  bool get inFlight => !_answer.isCompleted;
-
-  Future<DelayResult> get future => _answer.future;
-
-  void answer(int value) =>
-      _answer.complete(DelayResult(name: name, url: url, value: value));
-
-  void fail(Object error) => _answer.completeError(error);
-}
-
-List<_Probe> _stubProbes(
-  MockCoreApi api, [
-  void Function(_Probe probe)? drive,
-]) {
-  final probes = <_Probe>[];
-  when(() => _delayCall(api)).thenAnswer((invocation) {
-    final probe = _Probe(
-      invocation.positionalArguments[0] as String,
-      invocation.namedArguments[#url] as String,
-      invocation.namedArguments[#timeout] as int?,
-      invocation.namedArguments[#abort] as Future<void>?,
-    );
-    probes.add(probe);
-    if (drive != null) {
-      scheduleMicrotask(() => drive(probe));
-    }
-    return probe.future;
-  });
-  return probes;
-}
 
 List<Proxy> _nodes(String prefix, int count) =>
     List.generate(count, (index) => Proxy(name: '$prefix-$index', type: 'ss'));
@@ -558,9 +502,7 @@ void main() {
     test('marks the node pending while it runs, then records it', () async {
       late ProviderContainer container;
       final observed = <bool>[];
-      when(() => _delayCall(mocks.api, 'HK-01', _testUrl)).thenAnswer((
-        _,
-      ) async {
+      when(() => delayCall(mocks.api, 'HK-01', _testUrl)).thenAnswer((_) async {
         observed.add(
           container.read(pendingDelayTestsProvider).containsKey(_delayKey),
         );
@@ -577,7 +519,7 @@ void main() {
 
     test('keeps the last measurement when the Core does not answer', () async {
       when(
-        () => _delayCall(mocks.api, 'HK-01', _testUrl),
+        () => delayCall(mocks.api, 'HK-01', _testUrl),
       ).thenThrow(TimeoutException('no answer'));
       final container = _delayContainer(buildContainer);
       container
@@ -592,7 +534,7 @@ void main() {
 
     test('falls back to untested when a throwing call had no value', () async {
       when(
-        () => _delayCall(mocks.api, 'HK-01', _testUrl),
+        () => delayCall(mocks.api, 'HK-01', _testUrl),
       ).thenThrow(StateError('channel is gone'));
       final container = _delayContainer(buildContainer);
 
@@ -609,7 +551,7 @@ void main() {
 
       expect(container.read(delayDataSourceProvider), isEmpty);
       expect(container.read(pendingDelayTestsProvider), isEmpty);
-      verifyNever(() => _delayCall(mocks.api));
+      verifyNever(() => delayCall(mocks.api));
     });
   });
 
@@ -621,7 +563,7 @@ void main() {
     ]) => container.read(pendingDelayTestsProvider)[delayTestKey(url, name)];
 
     test('measures every proxy and bumps the sort counter', () async {
-      _stubProbes(mocks.api, (probe) => probe.answer(10));
+      stubDelayProbes(mocks.api, (probe) => probe.answer(10));
       final container = _delayContainer(buildContainer);
       final before = container.read(sortNumProvider);
 
@@ -638,7 +580,7 @@ void main() {
     });
 
     test('shows each result as it arrives, on no timer', () async {
-      final probes = _stubProbes(mocks.api);
+      final probes = stubDelayProbes(mocks.api);
       final container = _delayContainer(buildContainer);
       final run = actionOf(
         container,
@@ -671,7 +613,7 @@ void main() {
       'every group and later request shares one window, refilled one by one',
       () async {
         const otherUrl = 'http://other.test';
-        final probes = _stubProbes(mocks.api);
+        final probes = stubDelayProbes(mocks.api);
         final container = _delayContainer(buildContainer);
         final action = actionOf(container);
         int inFlight() => probes.where((probe) => probe.inFlight).length;
@@ -709,7 +651,7 @@ void main() {
     );
 
     test('a target queued or in flight is not sent again', () async {
-      final probes = _stubProbes(mocks.api);
+      final probes = stubDelayProbes(mocks.api);
       final container = _delayContainer(buildContainer);
       final action = actionOf(container);
       final nodes = _nodes('HK', maxConcurrentDelayTests + 1);
@@ -747,7 +689,7 @@ void main() {
     });
 
     test('a tap on one node does not wait for the window', () async {
-      final probes = _stubProbes(mocks.api);
+      final probes = stubDelayProbes(mocks.api);
       final container = _delayContainer(buildContainer);
       final action = actionOf(container);
       final run = action.delayTest(_nodes('HK', maxConcurrentDelayTests + 1));
@@ -769,7 +711,7 @@ void main() {
     });
 
     test('asks for the address and the timeout the settings give', () async {
-      final probes = _stubProbes(mocks.api, (probe) => probe.answer(10));
+      final probes = stubDelayProbes(mocks.api, (probe) => probe.answer(10));
       final container = _delayContainer(buildContainer);
       container
           .read(appSettingProvider.notifier)
@@ -782,7 +724,7 @@ void main() {
     });
 
     test('probes a node that appears twice only once', () async {
-      final probes = _stubProbes(mocks.api, (probe) => probe.answer(10));
+      final probes = stubDelayProbes(mocks.api, (probe) => probe.answer(10));
       final container = _delayContainer(buildContainer);
 
       await actionOf(container).delayTest(const [_proxy, _proxy]);
@@ -792,7 +734,7 @@ void main() {
 
     test('testing groups runs a shared node once per test URL', () async {
       const otherUrl = 'http://other.test';
-      final probes = _stubProbes(mocks.api, (probe) => probe.answer(10));
+      final probes = stubDelayProbes(mocks.api, (probe) => probe.answer(10));
       final container = _delayContainer(buildContainer);
       final before = container.read(sortNumProvider);
 
@@ -817,7 +759,7 @@ void main() {
     test(
       'testing a page group probes the nodes the timeout filter hides',
       () async {
-        final probes = _stubProbes(mocks.api, (probe) => probe.answer(10));
+        final probes = stubDelayProbes(mocks.api, (probe) => probe.answer(10));
         final container = _delayContainer(buildContainer);
         container
             .read(groupsProvider.notifier)
@@ -847,7 +789,7 @@ void main() {
     test(
       'a group tested away from the proxies page ignores its search',
       () async {
-        final probes = _stubProbes(mocks.api, (probe) => probe.answer(10));
+        final probes = stubDelayProbes(mocks.api, (probe) => probe.answer(10));
         final container = _delayContainer(buildContainer);
         container
             .read(groupsProvider.notifier)
@@ -871,7 +813,7 @@ void main() {
     );
 
     test('a page group holds its testing mark until the run settles', () async {
-      final probes = _stubProbes(mocks.api);
+      final probes = stubDelayProbes(mocks.api);
       final container = _delayContainer(buildContainer);
       container
           .read(groupsProvider.notifier)
@@ -895,7 +837,7 @@ void main() {
     });
 
     test('drops the whole window once the transport is gone', () async {
-      final probes = _stubProbes(mocks.api);
+      final probes = stubDelayProbes(mocks.api);
       final container = _delayContainer(buildContainer);
       final run = actionOf(
         container,
@@ -917,7 +859,7 @@ void main() {
     });
 
     test('a call past its guard drops only its own node', () async {
-      final probes = _stubProbes(mocks.api);
+      final probes = stubDelayProbes(mocks.api);
       final container = _delayContainer(buildContainer);
       final nodes = _nodes('HK', maxConcurrentDelayTests + 1);
       final run = actionOf(container).delayTest(nodes);
@@ -942,7 +884,7 @@ void main() {
     });
 
     test('a node the Core refuses leaves the others running', () async {
-      _stubProbes(mocks.api, (probe) {
+      stubDelayProbes(mocks.api, (probe) {
         if (probe.name == 'HK-1') {
           probe.fail(
             const CoreMethodException(code: 'internal', message: 'boom'),
@@ -963,7 +905,7 @@ void main() {
     test(
       'a failure the Core reports for a node is stored as its delay',
       () async {
-        _stubProbes(
+        stubDelayProbes(
           mocks.api,
           (probe) => probe.answer(probe.name == 'HK-01' ? -2 : -1),
         );
@@ -979,7 +921,7 @@ void main() {
     );
 
     test('cancelling aborts what is in flight and frees the window', () async {
-      final probes = _stubProbes(mocks.api);
+      final probes = stubDelayProbes(mocks.api);
       final container = _delayContainer(buildContainer);
       final action = actionOf(container);
       final run = action.delayTest(_nodes('HK', maxConcurrentDelayTests + 8));
@@ -1002,7 +944,7 @@ void main() {
     });
 
     test('drops every spinner when the Core goes away mid-run', () async {
-      final probes = _stubProbes(mocks.api);
+      final probes = stubDelayProbes(mocks.api);
       final container = _delayContainer(buildContainer);
       container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
 

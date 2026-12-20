@@ -385,9 +385,12 @@ class ProxiesAction extends _$ProxiesAction {
   }
 
   Future<void> delayTestGroups(List<Group> groups) async {
+    if (ref.read(pendingDelayTestsProvider.notifier).testingGroups) {
+      return;
+    }
     await _runDelayTests([
       for (final group in groups) (proxies: group.all, testUrl: group.testUrl),
-    ]);
+    ], allGroups: true);
     ref.read(sortNumProvider.notifier).add();
   }
 
@@ -456,6 +459,7 @@ class ProxiesAction extends _$ProxiesAction {
   Future<void> _runDelayTests(
     List<_DelayTestBatch> batches, {
     bool queued = true,
+    bool allGroups = false,
   }) async {
     final targets = _resolveDelayTestTargets(batches);
     if (targets.isEmpty) {
@@ -468,7 +472,10 @@ class ProxiesAction extends _$ProxiesAction {
       for (final target in targets)
         if (!window.probes.containsKey(target.key)) target,
     ];
-    pending.queue(added.map((target) => target.key));
+    pending.queue(
+      added.map((target) => target.key),
+      groupKeys: allGroups ? targets.map((target) => target.key) : null,
+    );
     for (final target in added) {
       Future<void> probe() => _probeDelay(window, target, timeout);
       final settled = queued ? window.pool.run(probe) : probe();

@@ -230,6 +230,58 @@ void main() {
 
       expect(_RecordingSystemAction.updateTrayCount, 1);
     });
+
+    testWidgets('a fast batch shows progress before the regular refresh', (
+      tester,
+    ) async {
+      await pumpListing(tester);
+      final pending = container.read(pendingDelayTestsProvider.notifier);
+      const keys = ['Echo', 'Tokyo'];
+      pending.queue(keys, groupKeys: keys);
+      await tester.pump();
+      container
+          .read(delayDataSourceProvider.notifier)
+          .setDelay(const Delay(name: 'Echo', url: defaultTestUrl, value: 89));
+      pending.finish('Echo');
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(container.read(trayDelaysProvider).groupProgress, 50);
+      pending.clear();
+      await tester.pump();
+      expect(container.read(trayDelaysProvider).groupProgress, isNull);
+    });
+
+    testWidgets('batches progress but locks and unlocks immediately', (
+      tester,
+    ) async {
+      await pumpListing(tester);
+      final pending = container.read(pendingDelayTestsProvider.notifier);
+      final keys = List.generate(45000, (i) => 'node-$i');
+      pending.queue(keys, groupKeys: keys);
+      await tester.pump();
+      expect(container.read(trayDelaysProvider).groupProgress, 0);
+      expect(_RecordingSystemAction.updateTrayCount, 1);
+      for (final key in keys.take(22500)) {
+        pending.finish(key);
+      }
+      await tester.pump();
+      expect(_RecordingSystemAction.updateTrayCount, 1);
+      await tester.pump(renderThrottleDuration);
+      expect(container.read(trayDelaysProvider).groupProgress, 50);
+      expect(_RecordingSystemAction.updateTrayCount, 2);
+      for (final key in keys.skip(22500)) {
+        pending.finish(key);
+      }
+      await tester.pump();
+      expect(container.read(trayDelaysProvider).groupProgress, 100);
+      expect(_RecordingSystemAction.updateTrayCount, 3);
+      pending.queue(['A'], groupKeys: ['A']);
+      await tester.pump(renderThrottleDuration);
+      expect(container.read(trayDelaysProvider).groupProgress, 0);
+      pending.finish('A');
+      await tester.pump();
+      await tester.pump(renderThrottleDuration);
+      expect(container.read(trayDelaysProvider).groupProgress, isNull);
+    });
   });
 
   testWidgets('a failed tray update is reported instead of thrown', (

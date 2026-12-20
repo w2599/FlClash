@@ -3210,6 +3210,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int dco_decode_box_autoadd_u_8(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
+  }
+
+  @protected
   BigInt dco_decode_box_autoadd_usize(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_usize(raw);
@@ -3427,6 +3433,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int? dco_decode_opt_box_autoadd_u_8(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_u_8(raw);
+  }
+
+  @protected
   BigInt? dco_decode_opt_box_autoadd_usize(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_usize(raw);
@@ -3521,16 +3533,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TrayItem dco_decode_tray_item(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return TrayItem(
       id: dco_decode_u_32(arr[0]),
       kind: dco_decode_tray_item_kind(arr[1]),
       label: dco_decode_String(arr[2]),
       detail: dco_decode_opt_String(arr[3]),
-      enabled: dco_decode_bool(arr[4]),
-      checked: dco_decode_bool(arr[5]),
-      items: dco_decode_list_tray_item(arr[6]),
+      progress: dco_decode_opt_box_autoadd_u_8(arr[4]),
+      enabled: dco_decode_bool(arr[5]),
+      checked: dco_decode_bool(arr[6]),
+      items: dco_decode_list_tray_item(arr[7]),
     );
   }
 
@@ -3852,6 +3865,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int sse_decode_box_autoadd_u_8(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_u_8(deserializer));
+  }
+
+  @protected
   BigInt sse_decode_box_autoadd_usize(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_usize(deserializer));
@@ -4157,6 +4176,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int? sse_decode_opt_box_autoadd_u_8(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_u_8(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   BigInt? sse_decode_opt_box_autoadd_usize(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -4282,6 +4312,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_kind = sse_decode_tray_item_kind(deserializer);
     var var_label = sse_decode_String(deserializer);
     var var_detail = sse_decode_opt_String(deserializer);
+    var var_progress = sse_decode_opt_box_autoadd_u_8(deserializer);
     var var_enabled = sse_decode_bool(deserializer);
     var var_checked = sse_decode_bool(deserializer);
     var var_items = sse_decode_list_tray_item(deserializer);
@@ -4290,6 +4321,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       kind: var_kind,
       label: var_label,
       detail: var_detail,
+      progress: var_progress,
       enabled: var_enabled,
       checked: var_checked,
       items: var_items,
@@ -4683,6 +4715,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_u_8(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_8(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_usize(BigInt self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_usize(self, serializer);
@@ -4968,6 +5006,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_u_8(int? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_u_8(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_usize(
     BigInt? self,
     SseSerializer serializer,
@@ -5082,6 +5130,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_tray_item_kind(self.kind, serializer);
     sse_encode_String(self.label, serializer);
     sse_encode_opt_String(self.detail, serializer);
+    sse_encode_opt_box_autoadd_u_8(self.progress, serializer);
     sse_encode_bool(self.enabled, serializer);
     sse_encode_bool(self.checked, serializer);
     sse_encode_list_tray_item(self.items, serializer);

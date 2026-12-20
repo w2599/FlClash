@@ -11,7 +11,7 @@ use objc2_app_kit::{
     NSCompositingOperation, NSControlStateValueOff, NSControlStateValueOn, NSEvent, NSFont,
     NSFontAttributeName, NSFontWeight, NSFontWeightMedium, NSFontWeightRegular,
     NSFontWeightSemibold, NSForegroundColorAttributeName, NSImage, NSImageSymbolConfiguration,
-    NSLineBreakMode, NSMenu, NSMenuDelegate, NSMenuItem, NSMutableParagraphStyle,
+    NSLineBreakMode, NSLineCapStyle, NSMenu, NSMenuDelegate, NSMenuItem, NSMutableParagraphStyle,
     NSParagraphStyleAttributeName, NSRectFillUsingOperation, NSResponder, NSStringDrawing,
     NSStringDrawingOptions, NSStringNSExtendedStringDrawing, NSView,
 };
@@ -73,7 +73,9 @@ define_class!(
     impl TrayMenu {
         #[unsafe(method(selectItem:))]
         fn select_item(&self, sender: &NSMenuItem) {
-            emit(TraySignalKind::ItemSelected, sender.tag() as u32);
+            if sender.isEnabled() {
+                emit(TraySignalKind::ItemSelected, sender.tag() as u32);
+            }
         }
     }
 );
@@ -119,8 +121,19 @@ impl TrayMenu {
                     return false;
                 }
             }
-            if row.checked != next.checked || row.detail != next.detail {
+            if row.enabled != next.enabled {
+                row.enabled = next.enabled;
+                if let Some(item) = self.itemAtIndex(index as isize) {
+                    item.setEnabled(next.enabled);
+                }
+                changed = true;
+            }
+            if row.checked != next.checked
+                || row.detail != next.detail
+                || row.progress != next.progress
+            {
                 row.checked = next.checked;
+                row.progress = next.progress;
                 row.detail.clone_from(&next.detail);
                 changed = true;
             }
@@ -190,9 +203,10 @@ impl TrayMenu {
 // point at the same command or proxy while AppKit tracks the menu.
 fn same_targets(rows: &[TrayItem], items: &[TrayItem]) -> bool {
     rows.len() == items.len()
-        && rows.iter().zip(items).all(|(a, b)| {
-            a.id == b.id && a.kind == b.kind && a.label == b.label && a.enabled == b.enabled
-        })
+        && rows
+            .iter()
+            .zip(items)
+            .all(|(a, b)| a.id == b.id && a.kind == b.kind && a.label == b.label)
 }
 
 #[derive(PartialEq)]
@@ -200,6 +214,7 @@ pub(super) struct ItemContent {
     label: String,
     selection: Option<String>,
     detail: Option<String>,
+    progress: Option<u8>,
     detail_width: f64,
     columns_width: f64,
     checked: bool,
@@ -223,6 +238,7 @@ impl ItemContent {
             label: entry.label.clone(),
             selection,
             detail: (!detail.is_empty()).then(|| detail.to_owned()),
+            progress: entry.progress,
             detail_width: 0.0,
             columns_width: 0.0,
             checked: entry.kind == TrayItemKind::Checkbox && entry.checked,
@@ -237,6 +253,9 @@ impl ItemContent {
         for part in self.selection.iter().chain(&self.detail) {
             label.push_str(", ");
             label.push_str(part);
+        }
+        if let Some(percent) = self.progress {
+            label.push_str(&format!(", {percent}%"));
         }
         label
     }
@@ -410,6 +429,7 @@ impl ItemView {
             return;
         }
         let label = content.accessibility_label();
+        self.setAccessibilityEnabled(content.enabled);
         if self.ivars().borrow().checked != content.checked {
             if let Some(item) = self.enclosingMenuItem() {
                 item.setState(if content.checked {
@@ -455,7 +475,10 @@ impl ItemView {
         } else {
             NSColor::tertiaryLabelColor()
         };
-        if content.checked {
+        if let Some(progress) = content.progress {
+            let center = NSPoint::new(style.title_x - CHECK_GAP - 6.0, bounds.size.height / 2.0);
+            draw_progress(progress, center, highlighted);
+        } else if content.checked {
             draw_symbol(
                 &style.checkmark,
                 style.state_x,
@@ -542,6 +565,26 @@ fn text_width(text: &str, font: &NSFont) -> f64 {
     size.width.ceil()
 }
 
+fn draw_progress(percent: u8, center: NSPoint, highlighted: bool) {
+    let arc = |end: f64| {
+        let path = NSBezierPath::bezierPath();
+        path.setLineWidth(1.75);
+        path.setLineCapStyle(NSLineCapStyle::Round);
+        path.appendBezierPathWithArcWithCenter_radius_startAngle_endAngle(center, 5.0, -90.0, end);
+        path.stroke();
+    };
+    NSColor::tertiaryLabelColor().setStroke();
+    arc(270.0);
+    if percent > 0 {
+        if highlighted {
+            NSColor::selectedMenuItemTextColor().setStroke();
+        } else {
+            NSColor::controlAccentColor().setStroke();
+        }
+        arc(-90.0 + 3.6 * f64::from(percent));
+    }
+}
+
 fn draw_text(text: &str, x: f64, width: f64, color: &NSColor, font: &NSFont, bounds: NSRect) {
     let paragraph = NSMutableParagraphStyle::new();
     paragraph.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
@@ -603,6 +646,7 @@ mod tests {
             kind,
             label: "Group".into(),
             detail: Some(detail.into()),
+            progress: None,
             enabled: true,
             checked: false,
             items: vec![],
@@ -618,6 +662,22 @@ mod tests {
         assert!(row(TrayItemKind::KeepOpenAction, "").unwrap().keep_open);
         assert!(!row(TrayItemKind::Action, "").unwrap().keep_open);
         assert!(!row(TrayItemKind::Checkbox, "").unwrap().keep_open);
+    }
+
+    #[test]
+    fn progress_disables_the_same_action_without_replacing_the_menu() {
+        let ready = [entry(TrayItemKind::KeepOpenAction, "⌃⇧D")];
+        let mut busy = ready.clone();
+        busy[0].enabled = false;
+        busy[0].progress = Some(50);
+        assert!(same_targets(&ready, &busy));
+        let row = ItemContent::of(&busy[0]).unwrap();
+        assert!(!row.enabled);
+        assert_eq!(row.accessibility_label(), "Group, ⌃⇧D, 50%");
+        busy[0].enabled = true;
+        busy[0].progress = Some(100);
+        assert!(same_targets(&busy, &ready));
+        assert!(ItemContent::of(&busy[0]).unwrap().enabled);
     }
 
     #[test]

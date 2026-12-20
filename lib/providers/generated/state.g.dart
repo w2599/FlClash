@@ -663,7 +663,7 @@ final class TrayDelaysProvider
   }
 }
 
-String _$trayDelaysHash() => r'023fc43e87e1610882238ab5781dcdbcd3ec9bed';
+String _$trayDelaysHash() => r'121f20442ebd9e5334fe1e43ec0f82e33e990894';
 
 @ProviderFor(trayTitleState)
 final trayTitleStateProvider = TrayTitleStateProvider._();

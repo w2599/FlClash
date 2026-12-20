@@ -58,12 +58,14 @@ abstract final class TrayCodec {
           :final detail,
           :final enabled,
           :final keepOpen,
+          :final progress,
         ) =>
           TrayItem(
             id: id,
             kind: keepOpen ? TrayItemKind.keepOpenAction : TrayItemKind.action,
             label: label,
             detail: _detail(detail),
+            progress: progress,
             enabled: enabled,
             checked: false,
             items: const [],
@@ -116,6 +118,7 @@ abstract final class TrayCodec {
           item.detail,
           item.enabled,
           item.checked,
+          if (item.progress != null) item.progress,
           _describe(item.items),
         ],
     ];

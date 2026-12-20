@@ -47,6 +47,7 @@ abstract class TrayState with _$TrayState {
 @freezed
 abstract class TrayDelays with _$TrayDelays {
   const factory TrayDelays({
+    int? groupProgress,
     @Default({}) Map<String, String> urlOf,
     @Default({}) Map<String, Map<String, int>> byUrl,
   }) = _TrayDelays;

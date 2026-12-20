@@ -209,6 +209,8 @@ final class Tray {
           return;
         }
         switch (item) {
+          case TrayMenuAction(enabled: false):
+            return;
           case TrayMenuAction(:final onSelected):
             onSelected?.call();
           case TrayMenuCheckbox(:final onSelected):

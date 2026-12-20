@@ -18,6 +18,7 @@ pub struct TrayItem {
     pub kind: TrayItemKind,
     pub label: String,
     pub detail: Option<String>,
+    pub progress: Option<u8>,
     pub enabled: bool,
     pub checked: bool,
     pub items: Vec<TrayItem>,

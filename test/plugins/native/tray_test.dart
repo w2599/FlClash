@@ -148,6 +148,38 @@ void main() {
       },
     );
 
+    test(
+      'progress changes reach the host and blocked clicks are ignored',
+      () async {
+        var calls = 0;
+        Future<String?> show(int progress) => Tray.instance.show(
+          _spec(
+            menu: [
+              TrayMenuAction(
+                label: 'test',
+                keepOpen: true,
+                enabled: progress == 100,
+                progress: progress,
+                onSelected: () => calls++,
+              ),
+            ],
+          ),
+        );
+        await show(0);
+        final id = host.lastShown!.menu.single.id;
+        await select(id);
+        await show(50);
+        await show(50);
+        expect(host.shown, hasLength(2));
+        expect(host.lastShown!.menu.single.progress, 50);
+        await select(id);
+        expect(calls, 0);
+        await show(100);
+        await select(id);
+        expect(calls, 1);
+      },
+    );
+
     test('a rebuilt menu with new callbacks is not shown again', () async {
       await Tray.instance.show(
         _spec(

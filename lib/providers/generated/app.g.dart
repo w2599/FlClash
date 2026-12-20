@@ -2150,64 +2150,6 @@ abstract class _$DelayDataSource extends $Notifier<DelayMap> {
   }
 }
 
-@ProviderFor(PendingDelayTests)
-final pendingDelayTestsProvider = PendingDelayTestsProvider._();
-
-final class PendingDelayTestsProvider
-    extends $NotifierProvider<PendingDelayTests, Map<String, DelayTestPhase>> {
-  PendingDelayTestsProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'pendingDelayTestsProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$pendingDelayTestsHash();
-
-  @$internal
-  @override
-  PendingDelayTests create() => PendingDelayTests();
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(Map<String, DelayTestPhase> value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<Map<String, DelayTestPhase>>(value),
-    );
-  }
-}
-
-String _$pendingDelayTestsHash() => r'9ff9f7f77eef1a9c0700a63f9d27839097b7441c';
-
-abstract class _$PendingDelayTests
-    extends $Notifier<Map<String, DelayTestPhase>> {
-  Map<String, DelayTestPhase> build();
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref =
-        this.ref
-            as $Ref<Map<String, DelayTestPhase>, Map<String, DelayTestPhase>>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<
-                Map<String, DelayTestPhase>,
-                Map<String, DelayTestPhase>
-              >,
-              Map<String, DelayTestPhase>,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
-  }
-}
-
 @ProviderFor(DelayTestingGroups)
 final delayTestingGroupsProvider = DelayTestingGroupsProvider._();
 
@@ -2980,6 +2922,64 @@ abstract class _$CurrentSSID extends $Notifier<String?> {
             as $ClassProviderElement<
               AnyNotifier<String?, String?>,
               String?,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
+@ProviderFor(PendingDelayTests)
+final pendingDelayTestsProvider = PendingDelayTestsProvider._();
+
+final class PendingDelayTestsProvider
+    extends $NotifierProvider<PendingDelayTests, Map<String, DelayTestPhase>> {
+  PendingDelayTestsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'pendingDelayTestsProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$pendingDelayTestsHash();
+
+  @$internal
+  @override
+  PendingDelayTests create() => PendingDelayTests();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Map<String, DelayTestPhase> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Map<String, DelayTestPhase>>(value),
+    );
+  }
+}
+
+String _$pendingDelayTestsHash() => r'610fa852dde4da76a1c4258f09a57f29af228561';
+
+abstract class _$PendingDelayTests
+    extends $Notifier<Map<String, DelayTestPhase>> {
+  Map<String, DelayTestPhase> build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref =
+        this.ref
+            as $Ref<Map<String, DelayTestPhase>, Map<String, DelayTestPhase>>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<
+                Map<String, DelayTestPhase>,
+                Map<String, DelayTestPhase>
+              >,
+              Map<String, DelayTestPhase>,
               Object?,
               Object?
             >;

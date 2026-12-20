@@ -270,6 +270,7 @@ class AppTray implements TrayPort {
       return const [];
     }
     final delays = read(trayDelaysProvider);
+    final progress = delays.groupProgress;
     final proxiesAction = read(proxiesActionProvider.notifier);
     return [
       for (final group in trayState.groups)
@@ -291,6 +292,8 @@ class AppTray implements TrayPort {
       TrayMenuAction(
         label: HotAction.delayTest.label,
         detail: _shortcut(trayState, HotAction.delayTest),
+        progress: progress,
+        enabled: progress == null || progress == 100,
         keepOpen: true,
         onSelected: () {
           proxiesAction.delayTestGroups(trayState.groups);

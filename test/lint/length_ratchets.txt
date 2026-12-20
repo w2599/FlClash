@@ -56,7 +56,7 @@ file-lines test/providers/custom_import_test.dart 1889
 file-lines test/providers/custom_state_test.dart 1752
 file-lines test/providers/database_test.dart 1245
 file-lines test/providers/mitm_modules_action_test.dart 1155
-file-lines test/providers/proxies_action_test.dart 1299
+file-lines test/providers/proxies_action_test.dart 1241
 file-lines test/providers/resource_refresh_test.dart 1284
 file-lines test/providers/routed_probe_test.dart 1345
 file-lines test/providers/setup_action_test.dart 8558

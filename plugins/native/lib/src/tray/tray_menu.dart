@@ -10,13 +10,15 @@ final class TrayMenuAction extends TrayMenuItem {
     this.detail,
     this.enabled = true,
     this.keepOpen = false,
+    this.progress,
     this.onSelected,
-  });
+  }) : assert(progress == null || (progress >= 0 && progress <= 100));
 
   final String label;
   final String? detail;
   final bool enabled;
   final bool keepOpen;
+  final int? progress;
   final TrayMenuItemSelectedCallback? onSelected;
 }
 

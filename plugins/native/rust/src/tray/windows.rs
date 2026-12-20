@@ -405,6 +405,7 @@ mod tests {
             kind: TrayItemKind::Action,
             label: label.into(),
             detail: detail.map(Into::into),
+            progress: None,
             enabled: true,
             checked: false,
             items: Vec::new(),

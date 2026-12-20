@@ -873,7 +873,7 @@ as Map<HotAction, HotKeyAction>,
 /// @nodoc
 mixin _$TrayDelays {
 
- Map<String, String> get urlOf; Map<String, Map<String, int>> get byUrl;
+ int? get groupProgress; Map<String, String> get urlOf; Map<String, Map<String, int>> get byUrl;
 /// Create a copy of TrayDelays
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -885,20 +885,20 @@ $TrayDelaysCopyWith<TrayDelays> get copyWith => _$TrayDelaysCopyWithImpl<TrayDel
 @override
 bool operator ==(Object other) {
   final _this = this as TrayDelays;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TrayDelays&&const DeepCollectionEquality().equals(other.urlOf, _this.urlOf)&&const DeepCollectionEquality().equals(other.byUrl, _this.byUrl));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TrayDelays&&(identical(other.groupProgress, _this.groupProgress) || other.groupProgress == _this.groupProgress)&&const DeepCollectionEquality().equals(other.urlOf, _this.urlOf)&&const DeepCollectionEquality().equals(other.byUrl, _this.byUrl));
 }
 
 
 @override
 int get hashCode {
   final _this = this as TrayDelays;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.urlOf),const DeepCollectionEquality().hash(_this.byUrl));
+  return Object.hash(runtimeType,_this.groupProgress,const DeepCollectionEquality().hash(_this.urlOf),const DeepCollectionEquality().hash(_this.byUrl));
 }
 
 @override
 String toString() {
   final _this = this as TrayDelays;
-  return 'TrayDelays(urlOf: ${_this.urlOf}, byUrl: ${_this.byUrl})';
+  return 'TrayDelays(groupProgress: ${_this.groupProgress}, urlOf: ${_this.urlOf}, byUrl: ${_this.byUrl})';
 }
 
 
@@ -909,7 +909,7 @@ abstract mixin class $TrayDelaysCopyWith<$Res>  {
   factory $TrayDelaysCopyWith(TrayDelays value, $Res Function(TrayDelays) _then) = _$TrayDelaysCopyWithImpl;
 @useResult
 $Res call({
- Map<String, String> urlOf, Map<String, Map<String, int>> byUrl
+ int? groupProgress, Map<String, String> urlOf, Map<String, Map<String, int>> byUrl
 });
 
 
@@ -926,9 +926,10 @@ class _$TrayDelaysCopyWithImpl<$Res>
 
 /// Create a copy of TrayDelays
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? urlOf = null,Object? byUrl = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? groupProgress = freezed,Object? urlOf = null,Object? byUrl = null,}) {
   return _then(TrayDelays(
-urlOf: null == urlOf ? _self.urlOf : urlOf // ignore: cast_nullable_to_non_nullable
+groupProgress: freezed == groupProgress ? _self.groupProgress : groupProgress // ignore: cast_nullable_to_non_nullable
+as int?,urlOf: null == urlOf ? _self.urlOf : urlOf // ignore: cast_nullable_to_non_nullable
 as Map<String, String>,byUrl: null == byUrl ? _self.byUrl : byUrl // ignore: cast_nullable_to_non_nullable
 as Map<String, Map<String, int>>,
   ));
@@ -1015,10 +1016,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Map<String, String> urlOf,  Map<String, Map<String, int>> byUrl)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? groupProgress,  Map<String, String> urlOf,  Map<String, Map<String, int>> byUrl)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _TrayDelays() when $default != null:
-return $default(_that.urlOf,_that.byUrl);case _:
+return $default(_that.groupProgress,_that.urlOf,_that.byUrl);case _:
   return orElse();
 
 }
@@ -1036,10 +1037,10 @@ return $default(_that.urlOf,_that.byUrl);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Map<String, String> urlOf,  Map<String, Map<String, int>> byUrl)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? groupProgress,  Map<String, String> urlOf,  Map<String, Map<String, int>> byUrl)  $default,) {final _that = this;
 switch (_that) {
 case _TrayDelays():
-return $default(_that.urlOf,_that.byUrl);case _:
+return $default(_that.groupProgress,_that.urlOf,_that.byUrl);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1056,10 +1057,10 @@ return $default(_that.urlOf,_that.byUrl);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Map<String, String> urlOf,  Map<String, Map<String, int>> byUrl)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? groupProgress,  Map<String, String> urlOf,  Map<String, Map<String, int>> byUrl)?  $default,) {final _that = this;
 switch (_that) {
 case _TrayDelays() when $default != null:
-return $default(_that.urlOf,_that.byUrl);case _:
+return $default(_that.groupProgress,_that.urlOf,_that.byUrl);case _:
   return null;
 
 }
@@ -1071,9 +1072,10 @@ return $default(_that.urlOf,_that.byUrl);case _:
 
 
 class _TrayDelays extends TrayDelays {
-  const _TrayDelays({ Map<String, String> urlOf = const {},  Map<String, Map<String, int>> byUrl = const {}}): _urlOf = urlOf,_byUrl = byUrl,super._();
+  const _TrayDelays({this.groupProgress,  Map<String, String> urlOf = const {},  Map<String, Map<String, int>> byUrl = const {}}): _urlOf = urlOf,_byUrl = byUrl,super._();
   
 
+@override final  int? groupProgress;
  final  Map<String, String> _urlOf;
 @override@JsonKey() Map<String, String> get urlOf {
   if (_urlOf is EqualUnmodifiableMapView) return _urlOf;
@@ -1099,18 +1101,18 @@ _$TrayDelaysCopyWith<_TrayDelays> get copyWith => __$TrayDelaysCopyWithImpl<_Tra
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TrayDelays&&const DeepCollectionEquality().equals(other.urlOf, _urlOf)&&const DeepCollectionEquality().equals(other.byUrl, _byUrl));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TrayDelays&&(identical(other.groupProgress, groupProgress) || other.groupProgress == groupProgress)&&const DeepCollectionEquality().equals(other.urlOf, _urlOf)&&const DeepCollectionEquality().equals(other.byUrl, _byUrl));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_urlOf),const DeepCollectionEquality().hash(_byUrl));
+    return Object.hash(runtimeType,groupProgress,const DeepCollectionEquality().hash(_urlOf),const DeepCollectionEquality().hash(_byUrl));
 }
 
 @override
 String toString() {
-    return 'TrayDelays(urlOf: $urlOf, byUrl: $byUrl)';
+    return 'TrayDelays(groupProgress: $groupProgress, urlOf: $urlOf, byUrl: $byUrl)';
 }
 
 
@@ -1121,7 +1123,7 @@ abstract mixin class _$TrayDelaysCopyWith<$Res> implements $TrayDelaysCopyWith<$
   factory _$TrayDelaysCopyWith(_TrayDelays value, $Res Function(_TrayDelays) _then) = __$TrayDelaysCopyWithImpl;
 @override @useResult
 $Res call({
- Map<String, String> urlOf, Map<String, Map<String, int>> byUrl
+ int? groupProgress, Map<String, String> urlOf, Map<String, Map<String, int>> byUrl
 });
 
 
@@ -1138,9 +1140,10 @@ class __$TrayDelaysCopyWithImpl<$Res>
 
 /// Create a copy of TrayDelays
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? urlOf = null,Object? byUrl = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? groupProgress = freezed,Object? urlOf = null,Object? byUrl = null,}) {
   return _then(_TrayDelays(
-urlOf: null == urlOf ? _self._urlOf : urlOf // ignore: cast_nullable_to_non_nullable
+groupProgress: freezed == groupProgress ? _self.groupProgress : groupProgress // ignore: cast_nullable_to_non_nullable
+as int?,urlOf: null == urlOf ? _self._urlOf : urlOf // ignore: cast_nullable_to_non_nullable
 as Map<String, String>,byUrl: null == byUrl ? _self._byUrl : byUrl // ignore: cast_nullable_to_non_nullable
 as Map<String, Map<String, int>>,
   ));

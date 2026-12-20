@@ -3789,6 +3789,17 @@ impl SseDecode for Option<u64> {
     }
 }
 
+impl SseDecode for Option<u8> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<u8>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<usize> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3930,6 +3941,7 @@ impl SseDecode for crate::api::tray::TrayItem {
         let mut var_kind = <crate::api::tray::TrayItemKind>::sse_decode(deserializer);
         let mut var_label = <String>::sse_decode(deserializer);
         let mut var_detail = <Option<String>>::sse_decode(deserializer);
+        let mut var_progress = <Option<u8>>::sse_decode(deserializer);
         let mut var_enabled = <bool>::sse_decode(deserializer);
         let mut var_checked = <bool>::sse_decode(deserializer);
         let mut var_items = <Vec<crate::api::tray::TrayItem>>::sse_decode(deserializer);
@@ -3938,6 +3950,7 @@ impl SseDecode for crate::api::tray::TrayItem {
             kind: var_kind,
             label: var_label,
             detail: var_detail,
+            progress: var_progress,
             enabled: var_enabled,
             checked: var_checked,
             items: var_items,
@@ -4702,6 +4715,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::tray::TrayItem {
             self.kind.into_into_dart().into_dart(),
             self.label.into_into_dart().into_dart(),
             self.detail.into_into_dart().into_dart(),
+            self.progress.into_into_dart().into_dart(),
             self.enabled.into_into_dart().into_dart(),
             self.checked.into_into_dart().into_dart(),
             self.items.into_into_dart().into_dart(),
@@ -5346,6 +5360,16 @@ impl SseEncode for Option<u64> {
     }
 }
 
+impl SseEncode for Option<u8> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <u8>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<usize> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -5464,6 +5488,7 @@ impl SseEncode for crate::api::tray::TrayItem {
         <crate::api::tray::TrayItemKind>::sse_encode(self.kind, serializer);
         <String>::sse_encode(self.label, serializer);
         <Option<String>>::sse_encode(self.detail, serializer);
+        <Option<u8>>::sse_encode(self.progress, serializer);
         <bool>::sse_encode(self.enabled, serializer);
         <bool>::sse_encode(self.checked, serializer);
         <Vec<crate::api::tray::TrayItem>>::sse_encode(self.items, serializer);

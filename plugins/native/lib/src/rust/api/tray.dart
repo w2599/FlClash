@@ -100,6 +100,7 @@ class TrayItem {
   final TrayItemKind kind;
   final String label;
   final String? detail;
+  final int? progress;
   final bool enabled;
   final bool checked;
   final List<TrayItem> items;
@@ -109,6 +110,7 @@ class TrayItem {
     required this.kind,
     required this.label,
     this.detail,
+    this.progress,
     required this.enabled,
     required this.checked,
     required this.items,
@@ -120,6 +122,7 @@ class TrayItem {
       kind.hashCode ^
       label.hashCode ^
       detail.hashCode ^
+      progress.hashCode ^
       enabled.hashCode ^
       checked.hashCode ^
       items.hashCode;
@@ -133,6 +136,7 @@ class TrayItem {
           kind == other.kind &&
           label == other.label &&
           detail == other.detail &&
+          progress == other.progress &&
           enabled == other.enabled &&
           checked == other.checked &&
           items == other.items;

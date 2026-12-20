@@ -11,6 +11,7 @@ import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
+import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -476,6 +477,29 @@ void main() {
     expect(_item(call, l10n.tun)['detail'], '⌃⇧T');
     expect(_item(call, l10n.exit), isNot(contains('detail')));
     expect(_item(call, Mode.rule.label), isNot(contains('detail')));
+  });
+
+  test('the delay action unlocks as soon as the ring is full', () async {
+    final state = _trayState(groups: [_proxyGroup]);
+    final pending = container.read(pendingDelayTestsProvider.notifier);
+    Future<void> check(int? progress, bool enabled) async {
+      await update(state);
+      final action = showCall()!.menu.singleWhere(
+        (item) => item.label == HotAction.delayTest.label,
+      );
+      expect(action.progress, progress);
+      expect(action.enabled, enabled);
+      expect(action.kind, TrayItemKind.keepOpenAction);
+    }
+
+    await check(null, true);
+    pending.queue(['A', 'B'], groupKeys: ['A', 'B']);
+    await check(0, false);
+    pending.finish('A');
+    container.invalidate(trayDelaysProvider);
+    await check(50, false);
+    pending.finish('B');
+    await check(100, true);
   });
 
   test('only the delay test action keeps the group menu open', () async {

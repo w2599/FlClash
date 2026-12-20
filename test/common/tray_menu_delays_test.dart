@@ -3,6 +3,7 @@ import 'package:fl_clash/common/tray.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/state.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:native/tray.dart';
@@ -27,6 +28,8 @@ void main() {
         'B': -1,
         'C': -2,
       };
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       loadAppLocalizations(const Locale('en'));
       final host = FakeTrayHost();
       Tray.instance.resetForTesting(host);
