@@ -7,11 +7,11 @@ use objc2::{
 };
 use objc2_app_kit::{
     NSAttributedStringNSExtendedStringDrawing, NSAttributedStringNSStringDrawing, NSBitmapImageRep,
-    NSColor, NSEvent, NSFont, NSFontAttributeName, NSForegroundColorAttributeName, NSImage,
-    NSImageScaling, NSImageView, NSLayoutConstraint, NSLayoutConstraintOrientation,
-    NSLayoutPriorityRequired, NSResponder, NSStackView, NSStackViewDistribution, NSStatusBar,
-    NSStatusBarButton, NSStatusItem, NSStringDrawingOptions, NSUserInterfaceLayoutOrientation,
-    NSVariableStatusItemLength, NSView, NSViewNoIntrinsicMetric,
+    NSColor, NSEvent, NSFont, NSFontAttributeName, NSFontWeightRegular,
+    NSForegroundColorAttributeName, NSImage, NSImageScaling, NSImageView, NSLayoutConstraint,
+    NSLayoutConstraintOrientation, NSLayoutPriorityRequired, NSResponder, NSStackView,
+    NSStackViewDistribution, NSStatusBar, NSStatusBarButton, NSStatusItem, NSStringDrawingOptions,
+    NSUserInterfaceLayoutOrientation, NSVariableStatusItemLength, NSView, NSViewNoIntrinsicMetric,
 };
 use objc2_foundation::{
     NSArray, NSAttributedString, NSAttributedStringKey, NSData, NSDictionary, NSObject, NSPoint,
@@ -343,7 +343,7 @@ impl TitleView {
 }
 
 fn title_font() -> Retained<NSFont> {
-    NSFont::systemFontOfSize(TITLE_FONT_SIZE)
+    NSFont::monospacedDigitSystemFontOfSize_weight(TITLE_FONT_SIZE, unsafe { NSFontWeightRegular })
 }
 
 fn title_attributes() -> Retained<NSDictionary<NSAttributedStringKey, AnyObject>> {
@@ -353,4 +353,25 @@ fn title_attributes() -> Retained<NSDictionary<NSAttributedStringKey, AnyObject>
         unsafe { [NSFontAttributeName, NSForegroundColorAttributeName] };
     let values: [&AnyObject; 2] = [&font, &color];
     NSDictionary::from_slices(&keys, &values)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use objc2_app_kit::NSStringDrawing;
+
+    #[test]
+    fn speed_rows_keep_their_width_as_digits_change() {
+        let attributes = title_attributes();
+        let width = |text: &str| unsafe {
+            NSString::from_str(text)
+                .sizeWithAttributes(Some(&attributes))
+                .width
+        };
+        for text in ["0.10 MB", "1.11 MB", "8.88 MB", "10.0 MB", "99.9 MB"] {
+            assert_eq!(width(text), width("0.00 MB"), "{text}");
+        }
+        assert_eq!(width("111 MB"), width("888 MB"));
+        assert_eq!(width("1111 MB"), width("8888 MB"));
+    }
 }
