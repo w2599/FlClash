@@ -128,4 +128,6 @@ iconutil -c iconset "$app/Contents/Resources/${icon%.icns}.icns" -o "$work/verif
 dmg=("$work/dist/"*-macos-arm64.dmg)
 hdiutil verify -quiet "${dmg[0]}"
 mv "${dmg[0]}" "$work/dist/"*-SHA256SUMS "$work/dist/manifest.json" dist/
-printf '安装包已生成 %s/dist/%s\n' "$PWD" "${dmg[0]##*/}"
+dmg_path="$PWD/dist/${dmg[0]##*/}"
+printf '安装包已生成 %s\n' "$dmg_path"
+open "$dmg_path" || printf '自动打开失败，请手动打开 %s\n' "$dmg_path" >&2
