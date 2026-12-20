@@ -46,6 +46,8 @@ define_class!(
     unsafe impl NSMenuDelegate for TrayMenu {
         #[unsafe(method(menuWillOpen:))]
         fn menu_will_open(&self, _menu: &NSMenu) {
+            // AppKit can reopen a cached submenu without another menuNeedsUpdate:.
+            self.prepare_rows();
             if self.ivars().is_root {
                 self.ivars().hotkeys.set(MenuHotkeys::start(self.mtm()));
             }
@@ -54,9 +56,7 @@ define_class!(
         // Measuring every hidden submenu on each delay result costs ~20x.
         #[unsafe(method(menuNeedsUpdate:))]
         fn menu_needs_update(&self, _menu: &NSMenu) {
-            if !self.ivars().open.replace(true) {
-                self.render_rows();
-            }
+            self.prepare_rows();
         }
 
         // AppKit does not redraw an item's view when its highlight changes.
@@ -132,18 +132,15 @@ impl TrayMenu {
                     return false;
                 }
             }
-            if row.enabled != next.enabled {
+            if row.enabled != next.enabled || row.checked != next.checked {
                 row.enabled = next.enabled;
+                row.checked = next.checked;
                 if let Some(item) = self.itemAtIndex(index as isize) {
-                    item.setEnabled(next.enabled);
+                    apply_item_state(&item, next);
                 }
                 changed = true;
             }
-            if row.checked != next.checked
-                || row.detail != next.detail
-                || row.progress != next.progress
-            {
-                row.checked = next.checked;
+            if row.detail != next.detail || row.progress != next.progress {
                 row.progress = next.progress;
                 row.detail.clone_from(&next.detail);
                 changed = true;
@@ -154,6 +151,12 @@ impl TrayMenu {
             self.render_rows();
         }
         true
+    }
+
+    fn prepare_rows(&self) {
+        if !self.ivars().open.replace(true) {
+            self.render_rows();
+        }
     }
 
     fn render_rows(&self) {
@@ -187,13 +190,7 @@ impl TrayMenu {
         let item = NSMenuItem::new(mtm);
         item.setTitle(&NSString::from_str(&entry.label));
         item.setTag(entry.id as isize);
-        item.setEnabled(entry.enabled);
-        let checked = entry.kind == TrayItemKind::Checkbox && entry.checked;
-        item.setState(if checked {
-            NSControlStateValueOn
-        } else {
-            NSControlStateValueOff
-        });
+        apply_item_state(&item, entry);
         if entry.kind == TrayItemKind::Submenu {
             item.setSubmenu(Some(&TrayMenu::new(
                 mtm,
@@ -208,6 +205,15 @@ impl TrayMenu {
         }
         item
     }
+}
+
+fn apply_item_state(item: &NSMenuItem, entry: &TrayItem) {
+    item.setEnabled(entry.enabled);
+    item.setState(if entry.kind == TrayItemKind::Checkbox && entry.checked {
+        NSControlStateValueOn
+    } else {
+        NSControlStateValueOff
+    });
 }
 
 // The Dart callback table is replaced on every show. A reused tag must still
@@ -441,15 +447,6 @@ impl ItemView {
         }
         let label = content.accessibility_label();
         self.setAccessibilityEnabled(content.enabled);
-        if self.ivars().borrow().checked != content.checked {
-            if let Some(item) = self.enclosingMenuItem() {
-                item.setState(if content.checked {
-                    NSControlStateValueOn
-                } else {
-                    NSControlStateValueOff
-                });
-            }
-        }
         self.ivars().replace(content);
         self.setAccessibilityLabel(Some(&NSString::from_str(&label)));
         self.setNeedsDisplay(true);
