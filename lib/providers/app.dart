@@ -13,7 +13,6 @@ import 'package:fl_clash/plugins/app_icon.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'generated/app.g.dart';
@@ -85,9 +84,10 @@ class ConfigWarningsState extends _$ConfigWarningsState
 
 @riverpod
 List<ConfigWarning> liveConfigWarnings(Ref ref) {
-  return ref.watch(
-    configWarningsStateProvider.select((items) => items.warnings),
-  );
+  return ref.watch(configWarningsStateProvider).where((item) {
+    return item.path != 'tun.loopback-address' ||
+        item.code != 'unsupported_key';
+  }).warnings;
 }
 
 @riverpod

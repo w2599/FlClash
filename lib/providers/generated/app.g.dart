@@ -457,7 +457,7 @@ final class LiveConfigWarningsProvider
 }
 
 String _$liveConfigWarningsHash() =>
-    r'52d85dcf6ac9acfb85a7c0b6df2e1259ced88a65';
+    r'be37dc2b577d37b34ad120fe0442a6326e8d69d3';
 
 @ProviderFor(liveConfigWarningGroups)
 final liveConfigWarningGroupsProvider = LiveConfigWarningGroupsProvider._();
