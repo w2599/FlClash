@@ -1,4 +1,5 @@
 use super::super::emit;
+use super::hotkeys::MenuHotkeys;
 use crate::api::tray::{TrayItem, TrayItemKind, TraySignalKind};
 use block2::RcBlock;
 use objc2::rc::Retained;
@@ -30,6 +31,7 @@ pub(in super::super) struct MenuIvars {
     rows: RefCell<Vec<TrayItem>>,
     open: Cell<bool>,
     is_root: bool,
+    hotkeys: Cell<Option<MenuHotkeys>>,
 }
 
 define_class!(
@@ -42,6 +44,13 @@ define_class!(
     unsafe impl NSObjectProtocol for TrayMenu {}
 
     unsafe impl NSMenuDelegate for TrayMenu {
+        #[unsafe(method(menuWillOpen:))]
+        fn menu_will_open(&self, _menu: &NSMenu) {
+            if self.ivars().is_root {
+                self.ivars().hotkeys.set(MenuHotkeys::start(self.mtm()));
+            }
+        }
+
         // Measuring every hidden submenu on each delay result costs ~20x.
         #[unsafe(method(menuNeedsUpdate:))]
         fn menu_needs_update(&self, _menu: &NSMenu) {
@@ -65,6 +74,7 @@ define_class!(
         fn menu_did_close(&self, _menu: &NSMenu) {
             self.ivars().open.set(false);
             if self.ivars().is_root {
+                self.ivars().hotkeys.set(None);
                 super::close_menu();
             }
         }
@@ -86,6 +96,7 @@ impl TrayMenu {
             rows: RefCell::new(Vec::new()),
             open: Cell::new(false),
             is_root,
+            hotkeys: Cell::new(None),
         });
         let menu: Retained<Self> =
             unsafe { msg_send![super(this), initWithTitle: &*NSString::from_str("")] };

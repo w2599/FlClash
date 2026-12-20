@@ -1,3 +1,4 @@
+mod hotkeys;
 mod menu;
 mod status;
 
