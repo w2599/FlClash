@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/features/form/rule.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -18,6 +21,10 @@ List<PopupMenuItem> trackerInfoMenuItems(
 }) {
   final appLocalizations = context.appLocalizations;
   final metadata = trackerInfo.metadata;
+  final domain = metadata.host.trim().toLowerCase().replaceFirst(
+    RegExp(r'\.$'),
+    '',
+  );
   final destination = trackerEndpointText(
     metadata.destinationIP,
     metadata.destinationPort,
@@ -47,6 +54,15 @@ List<PopupMenuItem> trackerInfoMenuItems(
         appLocalizations.copyDestination,
         trackerCopyText(trackerInfo),
         section: const PopupMenuSection(),
+      ),
+    if (menuActions != null &&
+        InternetAddress.tryParse(domain) == null &&
+        validateHost(domain, appLocalizations) == null)
+      PopupMenuItem(
+        glyph: AppGlyphs.addCircle,
+        label: appLocalizations.addRule,
+        section: const PopupMenuSection(),
+        onPressed: () => showAddedRuleForm(formHost, initialContent: domain),
       ),
     if (onlyApp != null && metadata.process.isNotEmpty)
       PopupMenuItem(

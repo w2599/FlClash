@@ -4,11 +4,13 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/clash_config.dart';
 import 'package:fl_clash/models/config.dart' show tailscaleOutbound;
+import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'form_page.dart';
 import 'form_row.dart';
@@ -260,6 +262,27 @@ class RuleStatusItem extends StatelessWidget {
   }
 }
 
+Future<void> showAddedRuleForm(
+  BuildContext context, {
+  Rule? rule,
+  String? initialContent,
+}) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final exits = customExitsOf(container.read(globalRulesProvider).value ?? []);
+  final result = await showFormSheet<Rule>(
+    context: context,
+    builder: (_) => RuleForm(
+      rule: rule,
+      initialContent: initialContent,
+      exits: exits,
+      meshOutbounds: container.read(meshOutboundsProvider),
+    ),
+  );
+  if (result != null && context.mounted) {
+    container.read(globalRulesProvider.notifier).put(result);
+  }
+}
+
 enum _RuleField { content, target, exit }
 
 typedef OutboundPick = ({String name, bool exit});
@@ -268,6 +291,7 @@ const OutboundPick _newExit = (name: '', exit: true);
 
 class RuleForm extends StatefulWidget {
   final Rule? rule;
+  final String? initialContent;
 
   /// The custom exits other added rules already go to.
   final Iterable<String> exits;
@@ -284,6 +308,7 @@ class RuleForm extends StatefulWidget {
   const RuleForm({
     super.key,
     this.rule,
+    this.initialContent,
     this.exits = const [],
     this.meshOutbounds = const [],
     this.pickTarget,
@@ -311,7 +336,9 @@ class _RuleFormState extends State<RuleForm> {
       name: rule?.ruleTarget ?? RuleTarget.ruleTargetNames.first,
       exit: rule?.customExit ?? false,
     );
-    _contentController = TextEditingController(text: rule?.content);
+    _contentController = TextEditingController(
+      text: rule?.content ?? widget.initialContent,
+    );
     _noResolve = rule?.noResolve ?? false;
     _src = rule?.src ?? false;
   }

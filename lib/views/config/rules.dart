@@ -32,21 +32,8 @@ class _AddedRulesViewState extends ConsumerState<AddedRulesView> {
     });
   }
 
-  Future<void> _handleAddOrUpdate([Rule? rule]) async {
-    final exits = customExitsOf(ref.read(globalRulesProvider).value ?? []);
-    final res = await showFormSheet<Rule>(
-      context: context,
-      builder: (_) => RuleForm(
-        rule: rule,
-        exits: exits,
-        meshOutbounds: ref.read(meshOutboundsProvider),
-      ),
-    );
-    if (res == null || !mounted) {
-      return;
-    }
-    ref.read(globalRulesProvider.notifier).put(res);
-  }
+  Future<void> _handleAddOrUpdate([Rule? rule]) =>
+      showAddedRuleForm(context, rule: rule);
 
   void _handleQuickActions() {
     showNestedSheet<void>(
