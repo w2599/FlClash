@@ -291,6 +291,7 @@ class AppTray implements TrayPort {
       TrayMenuAction(
         label: HotAction.delayTest.label,
         detail: _shortcut(trayState, HotAction.delayTest),
+        keepOpen: true,
         onSelected: () {
           proxiesAction.delayTestGroups(trayState.groups);
         },

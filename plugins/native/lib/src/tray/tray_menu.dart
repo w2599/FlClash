@@ -9,12 +9,14 @@ final class TrayMenuAction extends TrayMenuItem {
     required this.label,
     this.detail,
     this.enabled = true,
+    this.keepOpen = false,
     this.onSelected,
   });
 
   final String label;
   final String? detail;
   final bool enabled;
+  final bool keepOpen;
   final TrayMenuItemSelectedCallback? onSelected;
 }
 

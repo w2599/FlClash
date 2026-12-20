@@ -30,7 +30,7 @@ pub fn show(content: TrayContent) -> Result<Option<String>, String> {
             content.image.pngs.len()
         )
     })?;
-    TRAY.with(|cell| {
+    let stale = TRAY.with(|cell| -> Result<_, String> {
         let mut slot = cell
             .try_borrow_mut()
             .map_err(|_| "the status item is in use by another call")?;
@@ -43,9 +43,23 @@ pub fn show(content: TrayContent) -> Result<Option<String>, String> {
         };
         tray.status.set_image(&image, content.image.placement);
         tray.status.set_title(&content.title);
-        tray.menu = Some(TrayMenu::new(mtm, &content.menu, true));
-        Ok(None)
-    })
+        let tracking = tray.status.item().menu(mtm);
+        if tracking.is_some()
+            && tray
+                .menu
+                .as_ref()
+                .is_some_and(|menu| menu.refresh(&content.menu))
+        {
+            return Ok(None);
+        }
+        tray.menu = Some(TrayMenu::new(mtm, content.menu, true));
+        Ok(tracking)
+    })?;
+    // Cancelling can call menuDidClose synchronously, which borrows TRAY.
+    if let Some(menu) = stale {
+        menu.cancelTracking();
+    }
+    Ok(None)
 }
 
 pub fn set_title(title: String) -> bool {

@@ -3954,6 +3954,7 @@ impl SseDecode for crate::api::tray::TrayItemKind {
             1 => crate::api::tray::TrayItemKind::Checkbox,
             2 => crate::api::tray::TrayItemKind::Submenu,
             3 => crate::api::tray::TrayItemKind::Separator,
+            4 => crate::api::tray::TrayItemKind::KeepOpenAction,
             _ => unreachable!("Invalid variant for TrayItemKind: {}", inner),
         };
     }
@@ -4722,6 +4723,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::tray::TrayItemKind {
             Self::Checkbox => 1.into_dart(),
             Self::Submenu => 2.into_dart(),
             Self::Separator => 3.into_dart(),
+            Self::KeepOpenAction => 4.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -5477,6 +5479,7 @@ impl SseEncode for crate::api::tray::TrayItemKind {
                 crate::api::tray::TrayItemKind::Checkbox => 1,
                 crate::api::tray::TrayItemKind::Submenu => 2,
                 crate::api::tray::TrayItemKind::Separator => 3,
+                crate::api::tray::TrayItemKind::KeepOpenAction => 4,
                 _ => {
                     unimplemented!("");
                 }

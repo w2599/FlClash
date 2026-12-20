@@ -478,7 +478,7 @@ void main() {
     expect(_item(call, Mode.rule.label), isNot(contains('detail')));
   });
 
-  test('a delay test entry follows the groups', () async {
+  test('only the delay test action keeps the group menu open', () async {
     await update(
       _trayState(
         groups: [_proxyGroup],
@@ -493,6 +493,9 @@ void main() {
 
     final items = _items(showCall());
     final index = items.indexWhere((item) => item['type'] == 'submenu');
+    expect(items.where((item) => item['type'] == 'keepOpenAction'), [
+      items[index + 1],
+    ]);
     expect(items[index + 1]['label'], HotAction.delayTest.label);
     expect(items[index + 1]['detail'], '⌃⇧D');
   });

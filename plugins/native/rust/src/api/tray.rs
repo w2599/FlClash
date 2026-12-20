@@ -9,6 +9,7 @@ pub enum TrayItemKind {
     Checkbox,
     Submenu,
     Separator,
+    KeepOpenAction,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

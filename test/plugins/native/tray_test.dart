@@ -118,6 +118,36 @@ void main() {
   });
 
   group('unchanged payloads', () {
+    test(
+      'changing only keepOpen updates the action and keeps its id',
+      () async {
+        var calls = 0;
+        Future<String?> show(bool keepOpen) => Tray.instance.show(
+          _spec(
+            menu: [
+              TrayMenuAction(
+                label: 'test',
+                keepOpen: keepOpen,
+                onSelected: () => calls++,
+              ),
+            ],
+          ),
+        );
+
+        await show(false);
+        final action = host.lastShown!.menu.single;
+        expect(action.kind, TrayItemKind.action);
+        await show(true);
+        final persistent = host.lastShown!.menu.single;
+        expect(persistent.id, action.id);
+        expect(persistent.kind, TrayItemKind.keepOpenAction);
+        await select(persistent.id);
+        await select(persistent.id);
+        expect(calls, 2);
+        expect(host.openMenuCount, 0);
+      },
+    );
+
     test('a rebuilt menu with new callbacks is not shown again', () async {
       await Tray.instance.show(
         _spec(

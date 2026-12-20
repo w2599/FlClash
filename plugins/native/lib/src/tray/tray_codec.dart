@@ -53,15 +53,21 @@ abstract final class TrayCodec {
           checked: false,
           items: const [],
         ),
-        TrayMenuAction(:final label, :final detail, :final enabled) => TrayItem(
-          id: id,
-          kind: TrayItemKind.action,
-          label: label,
-          detail: _detail(detail),
-          enabled: enabled,
-          checked: false,
-          items: const [],
-        ),
+        TrayMenuAction(
+          :final label,
+          :final detail,
+          :final enabled,
+          :final keepOpen,
+        ) =>
+          TrayItem(
+            id: id,
+            kind: keepOpen ? TrayItemKind.keepOpenAction : TrayItemKind.action,
+            label: label,
+            detail: _detail(detail),
+            enabled: enabled,
+            checked: false,
+            items: const [],
+          ),
         TrayMenuCheckbox(
           :final label,
           :final detail,

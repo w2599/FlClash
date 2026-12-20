@@ -179,7 +179,7 @@ fn menu_items(items: &[TrayItem]) -> Vec<MenuItem<Item>> {
         .iter()
         .map(|item| match item.kind {
             TrayItemKind::Separator => MenuItem::Separator,
-            TrayItemKind::Action => StandardItem {
+            TrayItemKind::Action | TrayItemKind::KeepOpenAction => StandardItem {
                 label: menu_label(item),
                 enabled: item.enabled,
                 activate: select(item.id),

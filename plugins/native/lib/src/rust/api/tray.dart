@@ -138,7 +138,7 @@ class TrayItem {
           items == other.items;
 }
 
-enum TrayItemKind { action, checkbox, submenu, separator }
+enum TrayItemKind { action, checkbox, submenu, separator, keepOpenAction }
 
 class TraySignal {
   final TraySignalKind kind;

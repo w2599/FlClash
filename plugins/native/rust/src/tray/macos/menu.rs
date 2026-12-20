@@ -19,7 +19,7 @@ use objc2_foundation::{
     NSAttributedStringKey, NSDictionary, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize,
     NSString,
 };
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 const DETAIL_GAP: f64 = 20.0;
 const COLUMN_GAP: f64 = 12.0;
@@ -27,7 +27,8 @@ const ARROW_GAP: f64 = 6.0;
 const CHECK_GAP: f64 = 3.0;
 
 pub(in super::super) struct MenuIvars {
-    pending: RefCell<Vec<Option<ItemContent>>>,
+    rows: RefCell<Vec<TrayItem>>,
+    open: Cell<bool>,
     is_root: bool,
 }
 
@@ -41,20 +42,11 @@ define_class!(
     unsafe impl NSObjectProtocol for TrayMenu {}
 
     unsafe impl NSMenuDelegate for TrayMenu {
-        // A delay test rebuilds the menu per result; measuring every row then costs ~20x.
+        // Measuring every hidden submenu on each delay result costs ~20x.
         #[unsafe(method(menuNeedsUpdate:))]
         fn menu_needs_update(&self, _menu: &NSMenu) {
-            let mut pending = match self.ivars().pending.try_borrow_mut() {
-                Ok(mut pending) => std::mem::take(&mut *pending),
-                Err(_) => return,
-            };
-            STYLE.with(|style| {
-                layout_details(&mut pending, |text| text_width(text, &style.detail_font));
-            });
-            for (item, content) in self.itemArray().iter().zip(pending) {
-                if let Some(content) = content {
-                    item.setView(Some(&ItemView::new(self.mtm(), content)));
-                }
+            if !self.ivars().open.replace(true) {
+                self.render_rows();
             }
         }
 
@@ -71,6 +63,7 @@ define_class!(
 
         #[unsafe(method(menuDidClose:))]
         fn menu_did_close(&self, _menu: &NSMenu) {
+            self.ivars().open.set(false);
             if self.ivars().is_root {
                 super::close_menu();
             }
@@ -86,27 +79,84 @@ define_class!(
 );
 
 impl TrayMenu {
-    pub fn new(mtm: MainThreadMarker, items: &[TrayItem], is_root: bool) -> Retained<Self> {
+    pub fn new(mtm: MainThreadMarker, mut items: Vec<TrayItem>, is_root: bool) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(MenuIvars {
-            pending: RefCell::new(Vec::new()),
+            rows: RefCell::new(Vec::new()),
+            open: Cell::new(false),
             is_root,
         });
         let menu: Retained<Self> =
             unsafe { msg_send![super(this), initWithTitle: &*NSString::from_str("")] };
         menu.setAutoenablesItems(false);
         menu.setDelegate(Some(ProtocolObject::from_ref(&*menu)));
-        let pending = items
-            .iter()
-            .map(|entry| {
-                menu.addItem(&menu.make_item(mtm, entry));
-                ItemContent::of(entry)
-            })
-            .collect();
-        *menu.ivars().pending.borrow_mut() = pending;
+        for entry in &mut items {
+            menu.addItem(&menu.make_item(mtm, entry));
+        }
+        *menu.ivars().rows.borrow_mut() = items;
         menu
     }
 
-    fn make_item(&self, mtm: MainThreadMarker, entry: &TrayItem) -> Retained<NSMenuItem> {
+    pub fn refresh(&self, items: &[TrayItem]) -> bool {
+        let Ok(mut rows) = self.ivars().rows.try_borrow_mut() else {
+            return false;
+        };
+        if !same_targets(&rows, items) {
+            return false;
+        }
+        let mut changed = false;
+        for (index, (row, next)) in rows.iter_mut().zip(items).enumerate() {
+            if row.kind == TrayItemKind::Submenu {
+                let submenu = self
+                    .itemAtIndex(index as isize)
+                    .and_then(|item| item.submenu());
+                let Some(submenu) = submenu
+                    .as_deref()
+                    .and_then(|menu| menu.downcast_ref::<Self>())
+                else {
+                    return false;
+                };
+                if !submenu.refresh(&next.items) {
+                    return false;
+                }
+            }
+            if row.checked != next.checked || row.detail != next.detail {
+                row.checked = next.checked;
+                row.detail.clone_from(&next.detail);
+                changed = true;
+            }
+        }
+        drop(rows);
+        if changed && self.ivars().open.get() {
+            self.render_rows();
+        }
+        true
+    }
+
+    fn render_rows(&self) {
+        let mut rows: Vec<_> = self
+            .ivars()
+            .rows
+            .borrow()
+            .iter()
+            .map(ItemContent::of)
+            .collect();
+        STYLE.with(|style| {
+            layout_details(&mut rows, |text| text_width(text, &style.detail_font));
+        });
+        for (item, content) in self.itemArray().iter().zip(rows) {
+            let Some(content) = content else { continue };
+            if let Some(view) = item
+                .view()
+                .and_then(|view| view.downcast::<ItemView>().ok())
+            {
+                view.update(content);
+            } else {
+                item.setView(Some(&ItemView::new(self.mtm(), content)));
+            }
+        }
+    }
+
+    fn make_item(&self, mtm: MainThreadMarker, entry: &mut TrayItem) -> Retained<NSMenuItem> {
         if entry.kind == TrayItemKind::Separator {
             return NSMenuItem::separatorItem(mtm);
         }
@@ -121,7 +171,11 @@ impl TrayMenu {
             NSControlStateValueOff
         });
         if entry.kind == TrayItemKind::Submenu {
-            item.setSubmenu(Some(&TrayMenu::new(mtm, &entry.items, false)));
+            item.setSubmenu(Some(&TrayMenu::new(
+                mtm,
+                std::mem::take(&mut entry.items),
+                false,
+            )));
         } else {
             unsafe {
                 item.setTarget(Some(self));
@@ -132,6 +186,16 @@ impl TrayMenu {
     }
 }
 
+// The Dart callback table is replaced on every show. A reused tag must still
+// point at the same command or proxy while AppKit tracks the menu.
+fn same_targets(rows: &[TrayItem], items: &[TrayItem]) -> bool {
+    rows.len() == items.len()
+        && rows.iter().zip(items).all(|(a, b)| {
+            a.id == b.id && a.kind == b.kind && a.label == b.label && a.enabled == b.enabled
+        })
+}
+
+#[derive(PartialEq)]
 pub(super) struct ItemContent {
     label: String,
     selection: Option<String>,
@@ -141,6 +205,7 @@ pub(super) struct ItemContent {
     checked: bool,
     enabled: bool,
     has_submenu: bool,
+    keep_open: bool,
 }
 
 impl ItemContent {
@@ -163,6 +228,7 @@ impl ItemContent {
             checked: entry.kind == TrayItemKind::Checkbox && entry.checked,
             enabled: entry.enabled,
             has_submenu,
+            keep_open: entry.kind == TrayItemKind::KeepOpenAction,
         })
     }
 
@@ -259,7 +325,7 @@ define_class!(
     #[unsafe(super(NSView, NSResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "FlClashTrayMenuItemView"]
-    #[ivars = ItemContent]
+    #[ivars = RefCell<ItemContent>]
     struct ItemView;
 
     impl ItemView {
@@ -288,19 +354,23 @@ define_class!(
 
         #[unsafe(method(mouseUp:))]
         fn mouse_up(&self, _event: &NSEvent) {
-            let content = self.ivars();
+            let content = self.ivars().borrow();
             if !content.enabled || content.has_submenu {
                 return;
             }
+            let keep_open = content.keep_open;
+            drop(content);
             let Some(item) = self.enclosingMenuItem() else {
                 return;
             };
-            let mut root = unsafe { item.menu() };
-            while let Some(parent) = root.as_ref().and_then(|menu| unsafe { menu.supermenu() }) {
-                root = Some(parent);
-            }
-            if let Some(root) = root {
-                root.cancelTracking();
+            if !keep_open {
+                let mut root = unsafe { item.menu() };
+                while let Some(parent) = root.as_ref().and_then(|menu| unsafe { menu.supermenu() }) {
+                    root = Some(parent);
+                }
+                if let Some(root) = root {
+                    root.cancelTracking();
+                }
             }
             emit(TraySignalKind::ItemSelected, item.tag() as u32);
         }
@@ -322,7 +392,7 @@ impl ItemView {
         });
         let label = content.accessibility_label();
         let enabled = content.enabled;
-        let this = Self::alloc(mtm).set_ivars(content);
+        let this = Self::alloc(mtm).set_ivars(RefCell::new(content));
         let frame = NSRect::new(NSPoint::ZERO, NSSize::new(width, height));
         let view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
         view.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
@@ -335,8 +405,27 @@ impl ItemView {
         view
     }
 
+    fn update(&self, content: ItemContent) {
+        if *self.ivars().borrow() == content {
+            return;
+        }
+        let label = content.accessibility_label();
+        if self.ivars().borrow().checked != content.checked {
+            if let Some(item) = self.enclosingMenuItem() {
+                item.setState(if content.checked {
+                    NSControlStateValueOn
+                } else {
+                    NSControlStateValueOff
+                });
+            }
+        }
+        self.ivars().replace(content);
+        self.setAccessibilityLabel(Some(&NSString::from_str(&label)));
+        self.setNeedsDisplay(true);
+    }
+
     fn draw(&self, style: &Style) {
-        let content = self.ivars();
+        let content = self.ivars().borrow();
         let bounds = self.bounds();
         let highlighted = content.enabled
             && self
@@ -522,6 +611,28 @@ mod tests {
 
     fn row(kind: TrayItemKind, detail: &str) -> Option<ItemContent> {
         ItemContent::of(&entry(kind, detail))
+    }
+
+    #[test]
+    fn only_the_keep_open_action_skips_dismissal() {
+        assert!(row(TrayItemKind::KeepOpenAction, "").unwrap().keep_open);
+        assert!(!row(TrayItemKind::Action, "").unwrap().keep_open);
+        assert!(!row(TrayItemKind::Checkbox, "").unwrap().keep_open);
+    }
+
+    #[test]
+    fn delay_and_selection_changes_keep_the_same_click_targets() {
+        let previous = [entry(TrayItemKind::Checkbox, "147")];
+        let mut next = [entry(TrayItemKind::Checkbox, "74")];
+        next[0].checked = true;
+        assert!(same_targets(&previous, &next));
+        next[0].label = "Different proxy".to_owned();
+        assert!(!same_targets(&previous, &next));
+        assert!(!same_targets(&previous, &[]));
+        assert!(!same_targets(
+            &[entry(TrayItemKind::Action, "")],
+            &[entry(TrayItemKind::KeepOpenAction, "")]
+        ));
     }
 
     #[test]
