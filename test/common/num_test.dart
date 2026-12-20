@@ -57,16 +57,27 @@ void main() {
   });
 
   group('num.shortTraffic', () {
-    test('no decimal places', () {
-      final result = 1536.shortTraffic;
-      expect(result.value, '2');
-      expect(result.unit, ' KB');
+    const mb = 1024 * 1024;
+
+    test('keeps two decimals for speeds below 10 MB', () {
+      expect(0.shortTraffic.value, '0.00');
+      expect((512 * 1024).shortTraffic.value, '0.50');
+      expect(mb.shortTraffic.value, '1.00');
+      expect((9.99 * mb).shortTraffic.value, '9.99');
     });
 
-    test('bytes', () {
-      final result = 500.shortTraffic;
-      expect(result.value, '500');
-      expect(result.unit, ' B');
+    test('keeps one decimal from 10 MB and whole MB from 100 MB', () {
+      expect((10 * mb).shortTraffic.value, '10.0');
+      expect((10.12 * mb).shortTraffic.value, '10.1');
+      expect((99.9 * mb).shortTraffic.value, '99.9');
+      expect((100 * mb).shortTraffic.value, '100');
+      expect((100.6 * mb).shortTraffic.value, '101');
+      expect((1024 * mb).shortTraffic.unit, ' MB');
+    });
+
+    test('drops a decimal when rounding crosses a threshold', () {
+      expect((10 * mb - 1).shortTraffic.value, '10.0');
+      expect((100 * mb - 1).shortTraffic.value, '100');
     });
   });
 }

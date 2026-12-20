@@ -138,11 +138,16 @@ void main() {
   });
 
   group('TrafficExt', () {
-    test('formats tray title and total speed', () {
-      const traffic = Traffic(up: 1024, down: 2048);
+    test('shows idle tray speeds in MB', () {
+      expect(const Traffic().trayTitle, '0.00 MB\n0.00 MB');
+    });
 
-      expect(traffic.trayTitle, '1 KB/s\n2 KB/s');
-      expect(traffic.speed, 3072);
+    test('formats each tray speed independently and totals the raw bytes', () {
+      const mb = 1024 * 1024;
+      const traffic = Traffic(up: 512 * 1024, down: 100 * mb);
+
+      expect(traffic.trayTitle, '0.50 MB\n100 MB');
+      expect(traffic.speed, 100.5 * mb);
     });
   });
 

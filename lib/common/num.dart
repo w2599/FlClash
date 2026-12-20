@@ -37,16 +37,12 @@ extension NumExt on num {
   }
 
   TrafficShow get shortTraffic {
-    const units = TrafficUnit.values;
-    var size = toDouble();
-    var unitIndex = 0;
-    while (size >= 1024 && unitIndex < units.length - 1) {
-      size /= 1024;
-      unitIndex++;
-    }
-    return TrafficShow(
-      value: size.toStringAsFixed(0),
-      unit: ' ${units[unitIndex].name}',
-    );
+    final megabytes = this / (1024 * 1024);
+    final value = switch (megabytes) {
+      < 1 => megabytes.toStringAsFixed(2),
+      < 100 => megabytes.toStringAsPrecision(3),
+      _ => megabytes.toStringAsFixed(0),
+    };
+    return TrafficShow(value: value, unit: ' ${TrafficUnit.MB.name}');
   }
 }
