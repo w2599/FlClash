@@ -25,7 +25,7 @@ import '../helpers/test_profiles.dart';
 const _testUrl = 'http://delay.test';
 
 Group _group(String name, List<Proxy> all) =>
-    Group(type: GroupType.Selector, name: name, all: all);
+    Group(type: GroupType.Selector, name: name, hidden: false, all: all);
 
 const _proxy = Proxy(name: 'HK-01', type: 'ss');
 
@@ -618,15 +618,14 @@ void main() {
         final action = actionOf(container);
         int inFlight() => probes.where((probe) => probe.inFlight).length;
 
-        final first = action.delayTestGroups([
+        container.read(groupsProvider.notifier).value = [
           _group('A', _nodes('A', 20)),
-          Group(
-            type: GroupType.URLTest,
-            name: 'B',
-            testUrl: otherUrl,
-            all: _nodes('B', 20),
-          ),
-        ]);
+          _group(
+            'B',
+            _nodes('B', 20),
+          ).copyWith(type: GroupType.URLTest, testUrl: otherUrl),
+        ];
+        final first = action.delayTestGroups();
         await pumpEventQueue();
         expect(inFlight(), maxConcurrentDelayTests);
         expect(probes.where((probe) => probe.url == otherUrl), isNotEmpty);
@@ -738,16 +737,14 @@ void main() {
       final container = _delayContainer(buildContainer);
       final before = container.read(sortNumProvider);
 
-      await actionOf(container).delayTestGroups([
+      container.read(groupsProvider.notifier).value = [
         _group('A', const [_proxy]),
         _group('B', const [_proxy, Proxy(name: 'HK-02', type: 'ss')]),
-        const Group(
-          type: GroupType.URLTest,
-          name: 'C',
-          testUrl: otherUrl,
-          all: [_proxy],
-        ),
-      ]);
+        _group('C', const [
+          _proxy,
+        ]).copyWith(type: GroupType.URLTest, testUrl: otherUrl),
+      ];
+      await actionOf(container).delayTestGroups();
 
       expect(
         [for (final probe in probes) '${probe.url} ${probe.name}'],

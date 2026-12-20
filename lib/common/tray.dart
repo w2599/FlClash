@@ -295,9 +295,7 @@ class AppTray implements TrayPort {
         progress: progress,
         enabled: progress == null || progress == 100,
         keepOpen: true,
-        onSelected: () {
-          proxiesAction.delayTestGroups(trayState.groups);
-        },
+        onSelected: proxiesAction.delayTestGroups,
       ),
       const TrayMenuSeparator(),
     ];

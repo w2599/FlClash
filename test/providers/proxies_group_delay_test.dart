@@ -45,19 +45,22 @@ void main() {
       Proxy(name: 'Echo-0', type: 'ss'),
       Proxy(name: 'Echo-1', type: 'ss'),
     ];
-    final groups = [groupOf('A', nodes), groupOf('B', nodes)];
+    container.read(groupsProvider.notifier).value = [
+      groupOf('A', nodes),
+      groupOf('B', nodes),
+    ];
     final other = action.proxyDelayTest(otherProxy);
     final shared = action.proxyDelayTest(nodes.first);
     expect(pending.groupProgress, isNull);
 
-    final run = action.delayTestGroups(groups);
+    final run = action.delayTestGroups();
     await pumpEventQueue();
     expect(pending.groupProgress, 0);
     expect(probes, hasLength(3));
     probes[1].answer(147);
     await shared;
     expect(pending.groupProgress, 50);
-    await action.delayTestGroups(groups);
+    await action.delayTestGroups();
     expect(probes, hasLength(3));
     probes.last.fail(
       const CoreMethodException(code: 'internal_error', message: 'failed'),
@@ -67,7 +70,7 @@ void main() {
     expect(pending.testingGroups, isFalse);
     expect(probes.first.inFlight, isTrue);
 
-    final again = action.delayTestGroups(groups);
+    final again = action.delayTestGroups();
     expect(pending.groupProgress, 0);
     await pumpEventQueue();
     expect(probes, hasLength(5));
@@ -83,14 +86,14 @@ void main() {
   test(
     'cancelling all releases the next run before old probes settle',
     () async {
-      final groups = [
+      container.read(groupsProvider.notifier).value = [
         groupOf('A', const [otherProxy]),
       ];
-      final first = action.delayTestGroups(groups);
+      final first = action.delayTestGroups();
       await pumpEventQueue();
       action.cancelDelayTests();
       expect(pending.groupProgress, isNull);
-      final second = action.delayTestGroups(groups);
+      final second = action.delayTestGroups();
       await first;
       expect(pending.groupProgress, 0);
       expect(probes, hasLength(2));

@@ -4,7 +4,9 @@ import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/app_ports.dart';
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/tray.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/manager/hotkey_manager.dart';
 import 'package:fl_clash/manager/locale_manager.dart';
 import 'package:fl_clash/manager/tray_manager.dart';
 import 'package:fl_clash/models/models.dart';
@@ -15,8 +17,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:native/tray.dart';
 
+import '../helpers/core_mocks.dart';
 import '../helpers/fake_desktop_window.dart';
 import '../helpers/fake_tray_host.dart';
 import '../helpers/test_profiles.dart';
@@ -230,6 +234,107 @@ void main() {
 
       expect(_RecordingSystemAction.updateTrayCount, 1);
     });
+
+    testWidgets('the open menu shares targets and progress with the hotkey', (
+      tester,
+    ) async {
+      final events = StreamController<int>();
+      addTearDown(events.close);
+      final mocks = coreMocks();
+      final requests = <(String, String)>[];
+      final answers = <Completer<void>>[];
+      when(
+        () => mocks.api.testDelay(
+          any(),
+          url: any(named: 'url'),
+          timeout: any(named: 'timeout'),
+          abort: any(named: 'abort'),
+        ),
+      ).thenAnswer((call) async {
+        final name = call.positionalArguments.single as String;
+        final url = call.namedArguments[#url] as String;
+        requests.add((name, url));
+        final answer = Completer<void>();
+        answers.add(answer);
+        await answer.future;
+        return DelayResult(name: name, url: url, value: 42);
+      });
+      container = ProviderContainer(
+        overrides: [
+          coreHandlerProvider.overrideWithValue(mocks.controller),
+          profilesProvider.overrideWith(TestProfiles.new),
+          isDeveloperBuildProvider.overrideWithValue(false),
+        ],
+      );
+      globalState.container = container;
+      trayPort = AppTray.forPlatform(isMacOS: true, isWindows: false);
+      addTearDown(() => trayPort = null);
+      Tray.instance.resetForTesting(trayHost);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TrayManager(
+            child: HotKeyManager(
+              registerHotKeys: ({required specs}) => const [],
+              hotKeyEventSource: () => events.stream,
+              child: const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      );
+      final groups = container.read(groupsProvider.notifier);
+      groups.value = [probe('A')];
+      await tester.pumpAndSettle();
+      trayHost.emit(TraySignalKind.menuRequested);
+      await tester.pump();
+      TrayItem action() => trayHost.lastShown!.menu.singleWhere(
+        (entry) => entry.label == currentAppLocalizations.actionDelayTest,
+      );
+      final id = action().id;
+      const url = 'https://new.test';
+      groups.value = [
+        probe('C').copyWith(
+          testUrl: url,
+          all: const [
+            Proxy(name: 'C', type: 'Direct'),
+            Proxy(name: 'D', type: 'Direct'),
+          ],
+        ),
+        probe('A').copyWith(name: 'Hidden', hidden: true),
+      ];
+      trayHost.emit(TraySignalKind.itemSelected, id);
+      await tester.pump();
+      expect(requests, [('C', url), ('D', url)]);
+      for (final answer in answers) {
+        answer.complete();
+      }
+      await tester.pumpAndSettle();
+      expect(action().enabled, isTrue);
+      requests.clear();
+      answers.clear();
+
+      events.add(HotAction.delayTest.index);
+      await tester.pumpAndSettle();
+      expect(requests, [('C', url), ('D', url)]);
+      expect(action().id, id);
+      expect(action().enabled, isFalse);
+      expect(action().progress, 0);
+      answers.first.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(action().progress, 50);
+      trayHost.emit(TraySignalKind.itemSelected, id);
+      events.add(HotAction.delayTest.index);
+      await tester.pump();
+      expect(requests, hasLength(2));
+      answers.last.complete();
+      await tester.pumpAndSettle(const Duration(milliseconds: 1));
+      expect(action().progress, 100);
+      expect(action().enabled, isTrue);
+      expect(trayHost.openMenuCount, 1);
+      await tester.pump(renderThrottleDuration);
+      expect(action().progress, isNull);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
     testWidgets('a fast batch shows progress before the regular refresh', (
       tester,

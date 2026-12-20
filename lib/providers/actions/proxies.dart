@@ -384,10 +384,11 @@ class ProxiesAction extends _$ProxiesAction {
     ref.read(sortNumProvider.notifier).add();
   }
 
-  Future<void> delayTestGroups(List<Group> groups) async {
+  Future<void> delayTestGroups() async {
     if (ref.read(pendingDelayTestsProvider.notifier).testingGroups) {
       return;
     }
+    final groups = ref.read(currentGroupsStateProvider).value;
     await _runDelayTests([
       for (final group in groups) (proxies: group.all, testUrl: group.testUrl),
     ], allGroups: true);

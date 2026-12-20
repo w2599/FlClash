@@ -6,7 +6,6 @@ import 'package:fl_clash/models/common.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
-import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter/widgets.dart';
@@ -140,11 +139,7 @@ class _HotKeyManagerState extends ConsumerState<HotKeyManager> {
       case HotAction.directMode:
         setupAction.changeMode(Mode.direct);
       case HotAction.delayTest:
-        unawaited(
-          ref
-              .read(proxiesActionProvider.notifier)
-              .delayTestGroups(ref.read(currentGroupsStateProvider).value),
-        );
+        unawaited(ref.read(proxiesActionProvider.notifier).delayTestGroups());
       case HotAction.updateProfiles:
         unawaited(
           globalState.safeRun(
